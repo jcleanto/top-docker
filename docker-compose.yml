@@ -1,0 +1,116 @@
+version: '3.8'
+services:
+  # postgres db for top-users backend
+  postgres_db_top_users:
+    image: postgres:16.9
+    environment:
+      POSTGRES_DB: top_users
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: D0us5xm4
+    ports:
+      - "5432:5432"
+    volumes:
+      - ./postgresql/data:/var/lib/postgresql/data
+
+  # postgres db for top-finance backend
+  postgres_db_top_finance:
+    image: postgres:16.9
+    environment:
+      POSTGRES_DB: top_finance
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: D0us5xm4
+    ports:
+      - "5433:5432"
+    volumes:
+      - ./postgresql1/data:/var/lib/postgresql/data
+
+
+  # top-users backend service
+  top-users:
+    build:
+      context: ../top-users
+      dockerfile: Dockerfile
+    ports:
+      - "3000:3000"
+    environment:
+      DATABASE_URL: postgres://postgres:D0us5xm4@postgres_db_top_users:5432/top_users
+    depends_on:
+      - postgres_db_top_users
+    volumes:
+      - .:/top-users
+
+  # top-finance backend service
+  top-finance:
+    build:
+      context: ../top-finance
+      dockerfile: Dockerfile
+    ports:
+      - "3001:3001"
+    environment:
+      DATABASE_URL: postgres://postgres:D0us5xm4@postgres_db_top_finance:5432/top_finance
+    depends_on:
+      - postgres_db_top_finance
+    volumes:
+      - .:/top-finance
+
+  # top-api-gateway backend service
+  top-api-gateway:
+    build:
+      context: ../top-api-gateway
+      dockerfile: Dockerfile
+    ports:
+      - "10000:10000"
+    depends_on:
+      - top-users
+      - top-finance
+    volumes:
+      - .:/top-api-gateway
+
+
+  # frontend-top-users frontend service
+  frontend-top-users:
+    build:
+      context: ../frontend-top-users
+      dockerfile: Dockerfile
+    volumes:
+      - /app/node_modules
+      - ../frontend-top-users:/app
+      - ../frontend-top-users/public:/app/public
+      - ../frontend-top-users/src:/app/src
+    ports:
+      - "5001:5001"
+    environment:
+      NODE_ENV: production
+    depends_on:
+      - top-api-gateway
+
+  # frontend-top-finance frontend service
+  frontend-top-finance:
+    build:
+      context: ../frontend-top-finance
+      dockerfile: Dockerfile
+    volumes:
+      - /app/node_modules
+      - ../frontend-top-finance:/app
+      - ../frontend-top-finance/public:/app/public
+      - ../frontend-top-finance/src:/app/src
+    ports:
+      - "5002:5002"
+    depends_on:
+      - top-api-gateway
+
+  # frontend-principal frontend service
+  frontend-principal:
+    build:
+      context: ../frontend-principal
+      dockerfile: Dockerfile
+    volumes:
+      - /app/node_modules
+      - ../frontend-principal:/app
+      - ../frontend-principal/public:/app/public
+      - ../frontend-principal/src:/app/src
+    ports:
+      - "5000:5000"
+    depends_on:
+      - frontend-top-users
+      - frontend-top-finance
